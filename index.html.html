@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Horas Extra</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;0,9..40,800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'DM Sans', 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #0f2027 100%);
+    min-height: 100vh; color: #e2e8f0; padding: 32px 20px;
+  }
+  .container { max-width: 920px; margin: 0 auto; }
+  .eyebrow { font-size: 11px; letter-spacing: 3px; color: #6366f1; font-weight: 700; text-transform: uppercase; margin-bottom: 6px; }
+  h1 { font-size: 32px; font-weight: 800; color: #f8fafc; letter-spacing: -0.5px; margin-bottom: 6px; }
+  .subtitle { color: #64748b; font-size: 14px; margin-bottom: 28px; }
+  .subtitle strong { color: #f8fafc; }
+  .kpis { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 28px; }
+  .kpi { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 18px 20px; }
+  .kpi-value { font-size: 28px; font-weight: 800; }
+  .kpi-label { font-size: 13px; font-weight: 600; color: #f1f5f9; margin-top: 2px; }
+  .kpi-sub { font-size: 11px; color: #64748b; margin-top: 2px; }
+  .months { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 24px; }
+  .month-btn { padding: 6px 14px; border-radius: 20px; border: 1px solid #334155; background: #1e293b; color: #64748b; font-size: 13px; cursor: pointer; font-family: inherit; transition: all 0.2s; }
+  .month-btn.active { background: linear-gradient(90deg,#6366f1,#8b5cf6); color: #fff; border-color: transparent; font-weight: 700; box-shadow: 0 4px 16px #6366f144; }
+  .legend { display: flex; gap: 16px; margin-bottom: 16px; font-size: 12px; color: #64748b; flex-wrap: wrap; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
+  .sync-btn { padding: 6px 14px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #94a3b8; font-size: 12px; cursor: pointer; font-family: inherit; transition: all 0.2s; }
+  .sync-btn:hover { background: #1e293b; color: #e2e8f0; }
+  .cards { display: flex; flex-direction: column; gap: 10px; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 16px 20px; transition: border-color 0.3s, box-shadow 0.3s; }
+  .card.needs-auth { border-color: #ef444466; box-shadow: 0 0 20px #ef444422; }
+  .card.over-ok { border-color: #10b98133; }
+  .card-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .avatar { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; color: #fff; flex-shrink: 0; }
+  .person-info { flex: 1; min-width: 140px; }
+  .person-name { font-weight: 700; font-size: 15px; color: #f8fafc; }
+  .person-role { font-size: 12px; color: #64748b; }
+  .hours-control { display: flex; align-items: center; gap: 8px; }
+  .btn-adj { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #94a3b8; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: 700; font-family: inherit; }
+  .btn-adj:hover { background: #1e293b; color: #e2e8f0; }
+  .hours-input { width: 62px; text-align: center; background: #0f172a; border: 1px solid #334155; border-radius: 8px; color: #f8fafc; font-size: 20px; font-weight: 800; padding: 4px 0; font-family: inherit; outline: none; }
+  .hours-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .hours-limit { font-size: 13px; color: #64748b; }
+  .badge { padding: 2px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; }
+  .badge-ok { background: #d1fae5; color: #065f46; }
+  .badge-warning { background: #fef3c7; color: #92400e; }
+  .badge-critical { background: #fee2e2; color: #991b1b; }
+  .btn-auth { padding: 6px 14px; border-radius: 8px; border: none; cursor: pointer; font-size: 12px; font-weight: 700; color: #fff; white-space: nowrap; font-family: inherit; }
+  .btn-auth.pending { background: linear-gradient(90deg,#dc2626,#b91c1c); }
+  .btn-auth.approved { background: #065f46; }
+  .progress-wrap { margin-top: 14px; }
+  .progress-track { width: 100%; background: #f1f5f9; border-radius: 99px; height: 8px; position: relative; overflow: visible; }
+  .progress-fill { height: 100%; border-radius: 99px; transition: width 0.5s cubic-bezier(.4,0,.2,1); }
+  .progress-marker { position: absolute; top: -3px; right: 0; width: 2px; height: 14px; background: #94a3b8; border-radius: 2px; }
+  .progress-labels { display: flex; justify-content: space-between; margin-top: 5px; font-size: 11px; color: #475569; }
+  .over-text { color: #ef4444 !important; }
+  .note-box { margin-top: 10px; background: #0f172a; border-radius: 8px; padding: 8px 12px; font-size: 12px; color: #64748b; border-left: 3px solid #10b981; }
+  .note-box strong { color: #10b981; }
+  .modal-backdrop { display: none; position: fixed; inset: 0; background: #0009; z-index: 100; align-items: center; justify-content: center; }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: #1e293b; border-radius: 20px; padding: 32px; width: 420px; max-width: 90vw; border: 1px solid #334155; box-shadow: 0 24px 80px #0007; }
+  .modal-title { font-size: 20px; font-weight: 700; color: #f8fafc; margin-bottom: 6px; }
+  .modal-sub { font-size: 13px; color: #94a3b8; margin-bottom: 20px; }
+  .modal-label { font-size: 13px; color: #cbd5e1; margin-bottom: 8px; font-weight: 600; }
+  textarea { width: 100%; background: #0f172a; border: 1px solid #334155; border-radius: 10px; color: #e2e8f0; padding: 10px 14px; font-size: 13px; resize: vertical; outline: none; font-family: inherit; min-height: 100px; }
+  .modal-btns { display: flex; gap: 10px; margin-top: 20px; }
+  .btn-confirm { flex: 1; background: linear-gradient(90deg,#6366f1,#8b5cf6); color: #fff; border: none; border-radius: 10px; padding: 11px 0; font-weight: 700; cursor: pointer; font-size: 14px; font-family: inherit; }
+  .btn-cancel { flex: 1; background: #334155; color: #94a3b8; border: none; border-radius: 10px; padding: 11px 0; font-weight: 600; cursor: pointer; font-size: 14px; font-family: inherit; }
+  .toast { position: fixed; top: 24px; right: 24px; z-index: 999; color: #fff; padding: 12px 20px; border-radius: 12px; font-weight: 600; font-size: 14px; box-shadow: 0 8px 32px #0008; animation: fadeIn 0.3s ease; display: none; }
+  .toast.show { display: block; }
+  .toast.success { background: #10b981; }
+  .toast.error { background: #ef4444; }
+  .toast.info { background: #6366f1; }
+  .loading-overlay { position: fixed; inset: 0; background: #0f172aee; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+  .loading-overlay.hidden { display: none; }
+  .spinner { width: 40px; height: 40px; border: 3px solid #334155; border-top-color: #6366f1; border-radius: 50%; animation: spin 0.8s linear infinite; }
+  .loading-text { color: #94a3b8; font-size: 14px; }
+  .protocol { margin-top: 32px; background: #1e293b; border-radius: 16px; padding: 24px; border: 1px solid #334155; }
+  .protocol-title { font-weight: 700; font-size: 15px; color: #f8fafc; margin-bottom: 16px; }
+  .protocol-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap: 14px; }
+  .protocol-item { background: #0f172a; border-radius: 12px; padding: 14px 16px; }
+  .protocol-icon { font-size: 22px; margin-bottom: 6px; }
+  .protocol-item-title { font-weight: 700; font-size: 13px; color: #f1f5f9; margin-bottom: 4px; }
+  .protocol-item-desc { font-size: 12px; color: #64748b; line-height: 1.6; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(-8px) } to { opacity:1; transform:translateY(0) } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media(max-width: 600px) { .kpis { grid-template-columns: 1fr; } h1 { font-size: 24px; } }
+</style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div class="loading-text">Conectando con Google Sheets...</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <div class="modal-title">🔐 Autorizar horas extra</div>
+    <div class="modal-sub" id="modalSub"></div>
+    <div class="modal-label">Motivo / Justificación</div>
+    <textarea id="modalText" placeholder="Ej: Cierre de proyecto X, urgencia cliente, sprint final..."></textarea>
+    <div class="modal-btns">
+      <button class="btn-confirm" onclick="confirmAuth()">✓ Autorizar</button>
+      <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="eyebrow">Panel de Supervisor</div>
+  <h1>Control de Horas Extra</h1>
+  <p class="subtitle">Límite mensual: <strong>45 horas</strong> · Datos sincronizados con Google Sheets en tiempo real</p>
+
+  <div class="kpis">
+    <div class="kpi">
+      <div class="kpi-value" id="kpiTotal" style="color:#6366f1">0h</div>
+      <div class="kpi-label">Total horas equipo</div>
+      <div class="kpi-sub" id="kpiMonth"></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-value" id="kpiAlert" style="color:#f59e0b">0</div>
+      <div class="kpi-label">En zona de alerta</div>
+      <div class="kpi-sub">Entre 35 – 45h</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-value" id="kpiOver" style="color:#10b981">0</div>
+      <div class="kpi-label">Superaron el límite</div>
+      <div class="kpi-sub">Requieren autorización</div>
+    </div>
+  </div>
+
+  <div class="months" id="monthBtns"></div>
+
+  <div class="topbar">
+    <div class="legend">
+      <span>🟢 OK &lt;35h</span>
+      <span>🟡 Alerta 35–45h</span>
+      <span>🔴 +45h requiere autorización</span>
+    </div>
+    <button class="sync-btn" onclick="loadFromSheets()">🔄 Actualizar datos</button>
+  </div>
+
+  <div class="cards" id="cards"></div>
+
+  <div class="protocol">
+    <div class="protocol-title">📋 Protocolo de control</div>
+    <div class="protocol-grid">
+      <div class="protocol-item"><div class="protocol-icon">🟢</div><div class="protocol-item-title">0 – 34h</div><div class="protocol-item-desc">Sin acción. El equipo trabaja con normalidad.</div></div>
+      <div class="protocol-item"><div class="protocol-icon">🟡</div><div class="protocol-item-title">35 – 45h</div><div class="protocol-item-desc">Zona de alerta. Tú monitoras; el equipo no hace nada.</div></div>
+      <div class="protocol-item"><div class="protocol-icon">🔴</div><div class="protocol-item-title">+45h</div><div class="protocol-item-desc">Requiere tu autorización con justificación escrita.</div></div>
+      <div class="protocol-item"><div class="protocol-icon">☁️</div><div class="protocol-item-title">Nube</div><div class="protocol-item-desc">Datos en Google Sheets, visibles para todos con el link.</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwlp3ygVwqC7WuwuIx6lp3azwkLBRINsOuvHE8OozkVNR0VqzxQ71V10tAe9TTnNUrA4w/exec";
+const LIMIT = 45, ALERT = 35;
+const MONTHS = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const MONTHS_SHORT = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
+const COLORS = ["#6366f1","#f59e0b","#10b981","#ef4444","#8b5cf6","#06b6d4"];
+
+// ⬇️  CAMBIA AQUÍ LOS NOMBRES Y CARGOS DE TU EQUIPO
+const TEAM = [
+  { id: 1, name: "Ana Martínez",  role: "Analista Sr." },
+  { id: 2, name: "Carlos Vega",   role: "Desarrollador" },
+  { id: 3, name: "Sofía Reyes",   role: "Diseñadora" },
+  { id: 4, name: "Diego Torres",  role: "QA Tester" },
+  { id: 5, name: "Valeria Núñez", role: "Analista Jr." },
+  { id: 6, name: "Matías Flores", role: "DevOps" },
+];
+
+let selectedMonth = new Date().getMonth();
+let data = TEAM.map(p => ({ ...p, months: Array(12).fill(null).map(() => ({ hours: 0, note: "", approved: false })) }));
+let modalPersonId = null;
+let saveTimer = null;
+
+// ── SHEETS: LEER ──────────────────────────────────
+async function loadFromSheets() {
+  try {
+    const res = await fetch(SCRIPT_URL + "?t=" + Date.now());
+    const rows = await res.json();
+    for (let i = 1; i < rows.length; i++) {
+      const [pid, mes, horas, aprobado, nota] = rows[i];
+      const person = data.find(p => p.id == pid);
+      if (person && mes >= 0 && mes <= 11) {
+        person.months[Number(mes)] = {
+          hours: parseInt(horas) || 0,
+          approved: aprobado === true || aprobado === "TRUE" || aprobado === 1,
+          note: nota || ""
+        };
+      }
+    }
+    render();
+    showToast("✓ Datos actualizados desde Google Sheets", "success");
+  } catch(e) {
+    showToast("Sin conexión — trabajando en modo local", "error");
+    render();
+  }
+  document.getElementById("loadingOverlay").classList.add("hidden");
+}
+
+// ── SHEETS: GUARDAR ───────────────────────────────
+async function saveToSheets(personId, mes) {
+  const person = data.find(p => p.id === personId);
+  const cur = person.months[mes];
+  try {
+    await fetch(SCRIPT_URL, {
+      method: "POST", mode: "no-cors",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ persona_id: personId, mes, horas: cur.hours, aprobado: cur.approved, nota: cur.note })
+    });
+    showToast("💾 Guardado en la nube", "info");
+  } catch(e) { showToast("⚠ Error al guardar", "error"); }
+}
+
+function scheduleSave(id, mes) {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => saveToSheets(id, mes), 900);
+}
+
+// ── RENDER ────────────────────────────────────────
+function render() { renderMonths(); renderCards(); renderKPIs(); }
+
+function renderMonths() {
+  document.getElementById("monthBtns").innerHTML = MONTHS_SHORT.map((m,i) =>
+    `<button class="month-btn ${i===selectedMonth?'active':''}" onclick="selectMonth(${i})">${m}</button>`).join("");
+  document.getElementById("kpiMonth").textContent = MONTHS[selectedMonth];
+}
+
+function renderKPIs() {
+  const total = data.reduce((s,p) => s + p.months[selectedMonth].hours, 0);
+  const alertN = data.filter(p => p.months[selectedMonth].hours >= ALERT && p.months[selectedMonth].hours <= LIMIT).length;
+  const over   = data.filter(p => p.months[selectedMonth].hours > LIMIT).length;
+  document.getElementById("kpiTotal").textContent = total + "h";
+  document.getElementById("kpiAlert").textContent = alertN;
+  const el = document.getElementById("kpiOver");
+  el.textContent = over;
+  el.style.color = over > 0 ? "#ef4444" : "#10b981";
+}
+
+function renderCards() {
+  document.getElementById("cards").innerHTML = data.map((p, idx) => {
+    const cur = p.months[selectedMonth];
+    const over = cur.hours > LIMIT, warn = cur.hours >= ALERT;
+    const pct = Math.min((cur.hours/LIMIT)*100,100);
+    const col = over?"#ef4444":warn?"#f59e0b":"#10b981";
+    const badge = over?`<span class="badge badge-critical">Límite</span>`:warn?`<span class="badge badge-warning">Alerta</span>`:`<span class="badge badge-ok">OK</span>`;
+    const authBtn = over?`<button class="btn-auth ${cur.approved?'approved':'pending'}" onclick="handleAuth(${p.id})">${cur.approved?'✓ Autorizado':'⚠ Autorizar'}</button>`:"";
+    const noteBox = cur.approved&&cur.note?`<div class="note-box"><strong>Motivo:</strong> ${esc(cur.note)}</div>`:"";
+    const overTxt = over?`<span class="over-text">+${cur.hours-LIMIT}h sobre límite</span>`:"";
+    const cls = (over&&!cur.approved)?"card needs-auth":over?"card over-ok":"card";
+    return `<div class="${cls}" id="card-${p.id}">
+      <div class="card-top">
+        <div class="avatar" style="background:${COLORS[idx%COLORS.length]}">${p.name[0]}</div>
+        <div class="person-info"><div class="person-name">${p.name}</div><div class="person-role">${p.role}</div></div>
+        <div class="hours-control">
+          <button class="btn-adj" onclick="adj(${p.id},-1)">−</button>
+          <input class="hours-input" type="number" value="${cur.hours}" min="0" onchange="setH(${p.id},this.value)" oninput="setH(${p.id},this.value)">
+          <span class="hours-limit">/ 45h</span>
+          <button class="btn-adj" onclick="adj(${p.id},1)">+</button>
+        </div>
+        ${badge}${authBtn}
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-track">
+          <div class="progress-fill" style="width:${pct}%;background:${col};${over?`box-shadow:0 0 8px ${col}88`:''}"></div>
+          <div class="progress-marker"></div>
+        </div>
+        <div class="progress-labels"><span>${cur.hours}h registradas</span><span>${Math.max(0,LIMIT-cur.hours)}h restantes</span>${overTxt}</div>
+      </div>${noteBox}</div>`;
+  }).join("");
+}
+
+// ── ACCIONES ──────────────────────────────────────
+function selectMonth(m) { selectedMonth=m; render(); }
+
+function adj(id, delta) {
+  const p = data.find(x=>x.id===id);
+  p.months[selectedMonth].hours = Math.max(0, p.months[selectedMonth].hours+delta);
+  render(); scheduleSave(id, selectedMonth);
+}
+
+function setH(id, val) {
+  const p = data.find(x=>x.id===id);
+  p.months[selectedMonth].hours = Math.max(0, parseInt(val)||0);
+  renderCards(); renderKPIs(); scheduleSave(id, selectedMonth);
+}
+
+function handleAuth(id) { openModal(id); }
+
+function openModal(id) {
+  modalPersonId = id;
+  const p = data.find(x=>x.id===id);
+  document.getElementById("modalSub").textContent = `${p.name} · ${MONTHS[selectedMonth]} ${new Date().getFullYear()}`;
+  document.getElementById("modalText").value = p.months[selectedMonth].note||"";
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+
+function closeModal() { document.getElementById("modalBackdrop").classList.remove("open"); modalPersonId=null; }
+
+function confirmAuth() {
+  const text = document.getElementById("modalText").value.trim();
+  const p = data.find(x=>x.id===modalPersonId);
+  p.months[selectedMonth].note = text;
+  p.months[selectedMonth].approved = true;
+  const pid = modalPersonId;
+  closeModal();
+  render();
+  saveToSheets(pid, selectedMonth);
+  showToast("✓ Autorizado y guardado en la nube", "success");
+}
+
+document.getElementById("modalBackdrop").addEventListener("click", e => { if(e.target===e.currentTarget) closeModal(); });
+
+function showToast(msg, type="success") {
+  const t = document.getElementById("toast");
+  t.textContent=msg; t.className=`toast show ${type}`;
+  clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove("show"),2800);
+}
+
+function esc(s) { return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+// INICIO
+render();
+loadFromSheets();
+</script>
+</body>
+</html>
